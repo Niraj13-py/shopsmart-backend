@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>E-Commerce Recommendation System</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f2f3f7;
+      color: #333;
+    }
+    header {
+      background: #3f51b5;
+      color: white;
+      padding: 2rem 1rem;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+    header h1 { margin: 0 0 0.5rem; font-size: 2.5rem; }
+    header p { font-size: 1.1rem; max-width: 800px; margin: 0 auto; }
+    .container {
+      padding: 2rem;
+      max-width: 800px;
+      margin: auto;
+      background: white;
+      margin-top: -2rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      border-radius: 12px;
+    }
+    label { font-weight: 600; display: block; margin-top: 1rem; }
+    select, input, button {
+      width: 100%;
+      padding: 0.75rem;
+      margin-top: 0.5rem;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #3f51b5;
+      color: white;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      margin-top: 1.5rem;
+      transition: background-color 0.2s;
+    }
+    button:hover { background-color: #303f9f; }
+    .results {
+      margin-top: 2rem;
+      padding: 1rem;
+      background: #f9f9f9;
+      border-left: 5px solid #3f51b5;
+      border-radius: 8px;
+    }
+    ul { padding-left: 1.2rem; list-style-type: disc; }
+    li { margin-bottom: 0.5rem; line-height: 1.5; }
+    .error { color: #d32f2f; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>E-Commerce Recommendation System 🚀</h1>
+    <p>
+      Use this system to get product recommendations. Choose a model and enter a product keyword to get started.
+    </p>
+  </header>
+
+  <div class="container">
+    <label for="model">Choose a recommendation model:</label>
+    <select id="model">
+      <option value="tfidf">TF-IDF (Content Similarity)</option>
+      <option value="word2vec">Word2Vec (Semantic Similarity)</option>
+      <option value="bert">BERT (Advanced Language Model)</option>
+      <option value="ner">NER (Entity-Based Matching)</option>
+      <option value="lstm">LSTM (Rating Prediction)</option>
+    </select>
+
+    <label for="query">Enter a product or keyword:</label>
+    <input type="text" id="query" placeholder="e.g. wireless mouse or iphone charger" />
+
+    <button onclick="getRecommendations()">Get Recommendations</button>
+
+    <div class="results" id="results">Your results will appear here.</div>
+  </div>
+
+  <script>
+    async function getRecommendations() {
+      const model = document.getElementById("model").value;
+      const query = document.getElementById("query").value;
+      const resultsDiv = document.getElementById("results");
+      
+      if (!query.trim()) {
+        resultsDiv.innerHTML = `<p class="error">Please enter a product or keyword.</p>`;
+        return;
+      }
+      
+      resultsDiv.innerHTML = "Loading...";
+
+      try {
+        const response = await fetch(`http://127.0.0.1:5000/recommend?model=${model}&query=${encodeURIComponent(query)}`);
+        const data = await response.json();
+
+        if (data.error) {
+          resultsDiv.innerHTML = `<p class="error">Error: ${data.error}</p>`;
+        } else if (data.results) {
+          let resultsHtml = `<h3>Results from ${data.model.toUpperCase()} model:</h3>`;
+          
+          // ---- SCRIPT LOGIC UPDATED ----
+          // This new logic handles both lists of objects (for recommendations)
+          // and lists of strings (for LSTM predictions).
+          if (Array.isArray(data.results) && data.results.length > 0) {
+            resultsHtml += '<ul>';
+            resultsHtml += data.results.map(r => {
+              if (typeof r === 'object' && r !== null) {
+                const score = r.similarity_score ? `(Score: ${r.similarity_score.toFixed(3)})` : '';
+                return `<li><strong>${r.product_name || 'Item'}</strong> ${score}</li>`;
+              }
+              // Handles plain strings from the LSTM model
+              return `<li>${r}</li>`; 
+            }).join('');
+            resultsHtml += '</ul>';
+          } else if (typeof data.results === 'string') {
+             resultsHtml += `<ul><li>${data.results}</li></ul>`;
+          } else {
+            resultsHtml += '<p>No results found.</p>';
+          }
+          resultsDiv.innerHTML = resultsHtml;
+
+        } else {
+            resultsDiv.innerHTML = '<p>Received an empty response from the server.</p>';
+        }
+      } catch (err) {
+        resultsDiv.innerHTML = `<p class="error">Request failed. Is the server running? <br><small>${err.message}</small></p>`;
+      }
+    }
+  </script>
+</body>
+</html>
